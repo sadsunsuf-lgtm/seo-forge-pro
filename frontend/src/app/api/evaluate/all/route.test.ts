@@ -108,6 +108,18 @@ describe("drafts", () => {
     expect(pickWinner(data)).toBe("groq");
   });
 
+  it.each([
+    [400, '{"error":{"details":[{"reason":"API_KEY_INVALID"}]}}', "API key was not accepted"],
+    [503, "secret detail", "overloaded"],
+    [400, "secret detail", "(error 400)"],
+    [undefined, "secret detail", "did not answer."],
+  ])("explains error %s without the technical detail", async (status, message, shown) => {
+    gemini.mockRejectedValue(Object.assign(new Error(message), { status }));
+    const text = await (await post({ topic: "x" })).text();
+    expect(JSON.parse(text).drafts.gemini.error).toContain(shown);
+    expect(text).not.toMatch(/secret detail|API_KEY_INVALID/);
+  });
+
   it("explains a missing key and an empty draft", async () => {
     vi.stubEnv("GOOGLE_API_KEY", "");
     groq.mockResolvedValue(reply(" "));

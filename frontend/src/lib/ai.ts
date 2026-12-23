@@ -30,7 +30,7 @@ async function writeDraft(
   keyName: string,
   generate: (key: string) => Promise<{ text?: string | null; tokens?: number }>,
 ): Promise<Draft> {
-  const key = process.env[keyName];
+  const key = process.env[keyName]?.trim();
   if (!key) return { ok: false, model, error: `${keyName} is not set on the server.` };
   const start = Date.now();
   try {
@@ -47,10 +47,13 @@ async function writeDraft(
 
 function friendlyError(error: unknown): string {
   const status = (error as { status?: number })?.status;
-  if (status === 401 || status === 403) return "The API key was not accepted.";
+  const message = error instanceof Error ? error.message : "";
+  // Google answers 400, not 401, when the key is wrong
+  if (status === 401 || status === 403 || /API_KEY_INVALID|API key (not valid|expired)/i.test(message)) return "The API key was not accepted.";
   if (status === 404) return "This model is not available any more. Choose another one in the settings.";
   if (status === 429) return "The usage limit was reached. Please wait and try again.";
-  return "The model did not answer. Please try again.";
+  if (status === 503 || status === 529) return "The model is overloaded right now. Please try again in a few minutes.";
+  return `The model did not answer${status ? ` (error ${status})` : ""}. Please try again.`;
 }
 
 export function writeWithGemini(topic: string, keywords: string): Promise<Draft> {
@@ -89,7 +92,7 @@ export function writeWithGroq(topic: string, keywords: string): Promise<Draft> {
 export async function judge(topic: string, drafts: Record<WriterId, Draft>, random = Math.random): Promise<Verdict> {
   const { gemini, groq } = drafts;
   if (!gemini.ok || !groq.ok) return { ok: false, reason: "No verdict, because both drafts are needed to compare them." };
-  const apiKey = process.env.GROQ_API_KEY;
+  const apiKey = process.env.GROQ_API_KEY?.trim();
   if (!apiKey) return { ok: false, reason: "No verdict, because GROQ_API_KEY is not set on the server." };
 
   const order: WriterId[] = random() < 0.5 ? ["gemini", "groq"] : ["groq", "gemini"];

@@ -78,7 +78,7 @@ cd frontend
 npm test
 ```
 
-There are 33 tests for the score, the access code, the visitor limits, the judge and the API. They use stand-ins for the AI models, so they need no keys.
+There are 37 tests for the score, the access code, the visitor limits, the judge and the API. They use stand-ins for the AI models, so they need no keys.
 
 ## Deploy to Vercel
 
