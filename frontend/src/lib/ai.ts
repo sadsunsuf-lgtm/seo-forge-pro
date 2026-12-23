@@ -11,7 +11,7 @@ const JUDGE_MODELS = [process.env.JUDGE_MODEL || "qwen/qwen3.8-27b", "openai/gpt
 
 const TEMPERATURE = 0.8;
 const MAX_OUTPUT_TOKENS = 6000;
-const WRITER_TIMEOUT_MS = 50_000;
+const WRITER_TIMEOUT_MS = 45_000;
 const JUDGE_TIMEOUT_MS = 25_000;
 const JUDGE_MAX_CHARS = 12_000;
 
@@ -58,7 +58,14 @@ function friendlyError(error: unknown): string {
 
 export function writeWithGemini(topic: string, keywords: string): Promise<Draft> {
   return writeDraft(GEMINI_MODEL, keywords, "GOOGLE_API_KEY", async (apiKey) => {
-    const ai = new GoogleGenAI({ apiKey, httpOptions: { timeout: WRITER_TIMEOUT_MS } });
+    const ai = new GoogleGenAI({
+      apiKey,
+      httpOptions: {
+        timeout: WRITER_TIMEOUT_MS,
+        // Google is sometimes overloaded for a moment, so try once more
+        retryOptions: { attempts: 2, httpStatusCodes: [500, 502, 503, 529] },
+      },
+    });
     const response = await ai.models.generateContent({
       model: GEMINI_MODEL,
       contents: `Topic: ${topic}`,

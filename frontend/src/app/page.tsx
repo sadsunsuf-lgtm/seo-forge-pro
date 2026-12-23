@@ -64,7 +64,7 @@ export default function Home() {
         setError(data.error || "Something went wrong. Please try again.")
         if (data.code === "limit") {
           const { example } = await import("@/lib/example")
-          if (example) setResult(example)
+          setResult(example)
         }
         return
       }
