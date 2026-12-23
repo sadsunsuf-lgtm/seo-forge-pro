@@ -48,6 +48,12 @@ describe("access", () => {
     expect((await post({ topic: "x" }, from("2.2.2.2"))).status).toBe(200);
   });
 
+  it("remembers a visitor by cookie when the address changes", async () => {
+    vi.stubEnv("VISITOR_RUNS_PER_DAY", "1");
+    const cookie = (await post({ topic: "x" }, from("1.1.1.1"))).headers.get("set-cookie") ?? "";
+    expect((await post({ topic: "x" }, { ...from("3.3.3.3"), cookie: cookie.split(";")[0] })).status).toBe(429);
+  });
+
   it("does not limit someone with the right code", async () => {
     vi.stubEnv("APP_ACCESS_CODE", "کھولو secret");
     vi.stubEnv("SITE_RUNS_PER_DAY", "0");

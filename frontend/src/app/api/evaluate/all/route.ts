@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { checkAccess } from "@/lib/access";
 import { judge, writeWithGemini, writeWithGroq } from "@/lib/ai";
 import type { EvaluateResponse } from "@/lib/types";
-import { createVisitorLimiter } from "@/lib/visitor-limit";
+import { createVisitorLimiter, readTriesCookie, triesCookie } from "@/lib/visitor-limit";
 
 export const maxDuration = 120;
 
@@ -32,17 +32,19 @@ export async function POST(req: Request) {
     return fail(400, "input", `The topic and the keywords can each be at most ${MAX_TOPIC} characters.`);
   }
 
+  const headers = new Headers();
   let triesLeft: number | undefined;
   if (access === "visitor") {
     // Vercel sets this header itself, so a visitor cannot fake it there
     const visitor = req.headers.get("x-forwarded-for")?.split(",")[0].trim() || "unknown";
-    const limit = takeVisitorTry(visitor);
+    const limit = takeVisitorTry(visitor, readTriesCookie(req.headers.get("cookie")));
     if (!limit.ok) return fail(429, "limit", limit.error);
     triesLeft = limit.left;
+    headers.set("Set-Cookie", triesCookie(limit.used));
   }
 
   const [gemini, groq] = await Promise.all([writeWithGemini(topic, keywords), writeWithGroq(topic, keywords)]);
   const drafts = { gemini, groq };
   const result: EvaluateResponse = { drafts, verdict: await judge(topic, drafts), triesLeft };
-  return NextResponse.json(result);
+  return NextResponse.json(result, { headers });
 }

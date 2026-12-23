@@ -78,7 +78,7 @@ cd frontend
 npm test
 ```
 
-There are 38 tests for the score, the access code, the visitor limits, the judge and the API. They use stand-ins for the AI models, so they need no keys.
+There are 41 tests for the score, the access code, the visitor limits, the judge and the API. They use stand-ins for the AI models, so they need no keys.
 
 ## Deploy to Vercel
 
@@ -87,7 +87,7 @@ Import the repository, set the **Root Directory** to `frontend`, and add `GOOGLE
 ## Known limits
 
 - AI drafts can contain mistakes. Check the facts before you publish.
-- The visitor limits are approximate. Each Vercel instance keeps its own count and forgets it when it restarts, so the real protection is a spending limit in your Google and Groq accounts.
+- The visitor limits are approximate. A cookie remembers each visitor, and each Vercel instance keeps its own count. Someone can get around both, so the real protection is a spending limit in your Google and Groq accounts.
 - There is one access code and no user accounts. There is no limit on wrong guesses, so use a long code.
 - Drafts are not saved. They are gone when you close the page.
 - The judge is a Groq preview model, which can change or be retired at short notice.
