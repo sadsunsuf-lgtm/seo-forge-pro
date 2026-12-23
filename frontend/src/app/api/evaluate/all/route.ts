@@ -2,20 +2,22 @@ import { NextResponse } from "next/server";
 import { checkAccess } from "@/lib/access";
 import { judge, writeWithGemini, writeWithGroq } from "@/lib/ai";
 import type { EvaluateResponse } from "@/lib/types";
+import { createVisitorLimiter } from "@/lib/visitor-limit";
 
 export const maxDuration = 120;
 
 const MAX_TOPIC = 300;
 const MAX_KEYWORDS = 300;
 
+const takeVisitorTry = createVisitorLimiter();
+
 const fail = (status: number, code: string, error: string) => NextResponse.json({ code, error }, { status });
 
 export async function POST(req: Request) {
   const access = checkAccess(req.headers.get("x-access-code"));
-  if (access === "not-set-up") {
-    return fail(503, "not-set-up", "This site is locked. The owner needs to set APP_ACCESS_CODE on the server.");
+  if (access === "wrong-code") {
+    return fail(401, "access", "That access code is not correct. Clear it to continue as a visitor.");
   }
-  if (access === "wrong-code") return fail(401, "access", "Enter the correct access code to use this site.");
 
   let body: { topic?: unknown; keywords?: unknown } | null = null;
   try {
@@ -30,8 +32,17 @@ export async function POST(req: Request) {
     return fail(400, "input", `The topic and the keywords can each be at most ${MAX_TOPIC} characters.`);
   }
 
+  let triesLeft: number | undefined;
+  if (access === "visitor") {
+    // Vercel sets this header itself, so a visitor cannot fake it there
+    const visitor = req.headers.get("x-forwarded-for")?.split(",")[0].trim() || "unknown";
+    const limit = takeVisitorTry(visitor);
+    if (!limit.ok) return fail(429, "limit", limit.error);
+    triesLeft = limit.left;
+  }
+
   const [gemini, groq] = await Promise.all([writeWithGemini(topic, keywords), writeWithGroq(topic, keywords)]);
   const drafts = { gemini, groq };
-  const result: EvaluateResponse = { drafts, verdict: await judge(topic, drafts) };
+  const result: EvaluateResponse = { drafts, verdict: await judge(topic, drafts), triesLeft };
   return NextResponse.json(result);
 }

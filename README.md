@@ -11,6 +11,10 @@ SEO_FORGE Pro writes the same blog post with two AI models, shows the drafts sid
 - Shows how long each model took and its tokens per second
 - Exports the winning draft as an HTML file, ready to paste into WordPress, Webflow or Shopify. You can also copy or download either draft
 
+## Try it
+
+Open [seo-forge-pro.vercel.app](https://seo-forge-pro.vercel.app). You don't need a code. Each visitor gets 3 free tries a day, and one try writes both drafts. When the free tries run out, the site shows a saved example, clearly marked as one.
+
 ## Tech stack
 
 | Layer | Technology |
@@ -46,7 +50,9 @@ Open http://localhost:3000.
 | :--- | :--- | :--- |
 | `GOOGLE_API_KEY` | Yes | Gemini API key |
 | `GROQ_API_KEY` | Yes | Groq API key, for the second draft and the judge |
-| `APP_ACCESS_CODE` | On a public site | Visitors must enter this code, so strangers cannot use up your API keys. Without it, a public site stays locked |
+| `APP_ACCESS_CODE` | No | Someone who enters this code has no daily limit |
+| `VISITOR_RUNS_PER_DAY` | No | Free tries for each visitor. The default is 3 |
+| `SITE_RUNS_PER_DAY` | No | Free tries for all visitors together. The default is 30, and 0 turns them off |
 | `GEMINI_MODEL`, `GROQ_MODEL`, `JUDGE_MODEL` | No | Use other models, for example when one is retired |
 
 ## How the SEO score works
@@ -63,7 +69,7 @@ It checks good writing habits. It does not predict your position in Google.
 { "topic": "How to start an AI career in Karachi", "keywords": "ai, python" }
 ```
 
-Send the access code, URL-encoded, in the `x-access-code` header. The reply has both drafts with their scores and speed, and the verdict.
+The reply has both drafts with their scores and speed, the verdict, and `triesLeft` for visitors. Status 429 means that the free tries are used up. To skip the limits, send the access code, URL-encoded, in the `x-access-code` header.
 
 ## Tests
 
@@ -72,15 +78,16 @@ cd frontend
 npm test
 ```
 
-There are 27 tests for the score, the access code, the judge and the API. They use stand-ins for the AI models, so they need no keys.
+There are 33 tests for the score, the access code, the visitor limits, the judge and the API. They use stand-ins for the AI models, so they need no keys.
 
 ## Deploy to Vercel
 
-Import the repository, set the **Root Directory** to `frontend`, and add `GOOGLE_API_KEY`, `GROQ_API_KEY` and a long, random `APP_ACCESS_CODE` as environment variables.
+Import the repository, set the **Root Directory** to `frontend`, and add `GOOGLE_API_KEY` and `GROQ_API_KEY` as environment variables. Add a long, random `APP_ACCESS_CODE` if you want unlimited use for yourself. Set spending limits in your Google and Groq accounts before you share the link.
 
 ## Known limits
 
 - AI drafts can contain mistakes. Check the facts before you publish.
-- Everyone shares one access code. There are no user accounts, and there is no limit on wrong guesses, so use a long code.
+- The visitor limits are approximate. Each Vercel instance keeps its own count and forgets it when it restarts, so the real protection is a spending limit in your Google and Groq accounts.
+- There is one access code and no user accounts. There is no limit on wrong guesses, so use a long code.
 - Drafts are not saved. They are gone when you close the page.
 - The judge is a Groq preview model, which can change or be retired at short notice.

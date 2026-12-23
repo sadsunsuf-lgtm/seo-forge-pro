@@ -32,11 +32,11 @@ export default function Home() {
   const [topic, setTopic] = useState("")
   const [keywords, setKeywords] = useState("")
   const [accessCode, setAccessCode] = useState("")
-  const [needsCode, setNeedsCode] = useState(false)
+  const [showCode, setShowCode] = useState(false)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState("")
   const [notice, setNotice] = useState("")
-  const [result, setResult] = useState<(EvaluateResponse & { topic: string }) | null>(null)
+  const [result, setResult] = useState<(EvaluateResponse & { topic: string; savedOn?: string }) | null>(null)
   const draftElements = useRef<Partial<Record<WriterId, HTMLDivElement | null>>>({})
 
   const winner = result ? pickWinner(result) : null
@@ -61,11 +61,17 @@ export default function Home() {
       })
       const data = await response.json()
       if (!response.ok) {
-        if (data.code === "access") setNeedsCode(true)
         setError(data.error || "Something went wrong. Please try again.")
+        if (data.code === "limit") {
+          const { example } = await import("@/lib/example")
+          if (example) setResult(example)
+        }
         return
       }
       setResult({ ...data, topic: topic.trim() })
+      if (typeof data.triesLeft === "number") {
+        setNotice(`You have ${data.triesLeft} free ${data.triesLeft === 1 ? "try" : "tries"} left today.`)
+      }
     } catch {
       setError("The server did not answer. Check your connection and try again.")
     } finally {
@@ -129,10 +135,18 @@ export default function Home() {
               value={keywords}
               onChange={(e) => setKeywords(e.target.value)}
             />
-            {needsCode && (
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-2 text-xs text-zinc-400">
+              <span>Try it free a few times a day. No code needed.</span>
+              {!showCode && (
+                <button type="button" onClick={() => setShowCode(true)} className="underline hover:text-white cursor-pointer">
+                  I have an access code
+                </button>
+              )}
+            </div>
+            {showCode && (
               <>
                 <label htmlFor="access-code" className="flex items-center gap-3 text-zinc-400 mt-6 mb-2 font-bold uppercase tracking-widest text-[10px]">
-                  <Lock className="w-4 h-4 text-orange-500" /> Access Code
+                  <Lock className="w-4 h-4 text-orange-500" /> Access Code, for unlimited use
                 </label>
                 <Input
                   id="access-code"
@@ -156,7 +170,7 @@ export default function Home() {
 
           <div className="bg-zinc-900/40 p-5 sm:p-8 rounded-[2rem] border border-zinc-800 flex flex-col justify-center">
             <span className="text-zinc-400 text-[10px] font-black uppercase tracking-widest italic">
-              SEO Score{winner ? `: ${nameOf(winner)}` : ""}
+              {result?.savedOn ? "Example " : ""}SEO Score{winner ? `: ${nameOf(winner)}` : ""}
             </span>
             {best?.ok ? (
               <>
@@ -177,6 +191,12 @@ export default function Home() {
         </div>
 
         <p role="status" className="text-sm text-zinc-400 min-h-5 mb-3">{notice}</p>
+
+        {result?.savedOn && (
+          <p data-testid="example" className="mb-6 rounded-2xl border border-amber-500/60 bg-amber-500/10 p-4 text-sm text-amber-200">
+            <strong>Example, not your topic.</strong> This is a saved result from {result.savedOn} for the topic &quot;{result.topic}&quot;. The site wrote it with the same AI models.
+          </p>
+        )}
 
         {/* RESULTS */}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-8">

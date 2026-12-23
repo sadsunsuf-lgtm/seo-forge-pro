@@ -7,14 +7,19 @@ vi.mock("@google/genai", () => ({ GoogleGenAI: class { models = { generateConten
 vi.mock("groq-sdk", () => ({ default: class { chat = { completions: { create: groq } }; } }));
 
 import { judge } from "@/lib/ai";
-import { POST } from "./route";
+import { POST as handler } from "./route";
+
+let POST = handler;
 
 const reply = (content: string) => ({ choices: [{ message: { content } }], usage: { completion_tokens: 100 } });
 const isJudge = (request: { response_format?: unknown }) => Boolean(request.response_format);
 const post = (body: unknown, headers: Record<string, string> = {}) =>
   POST(new Request("http://test/api", { method: "POST", headers, body: typeof body === "string" ? body : JSON.stringify(body) }));
 
-beforeEach(() => {
+beforeEach(async () => {
+  // A fresh copy of the route, so that one test's tries do not count in the next
+  vi.resetModules();
+  ({ POST } = await import("./route"));
   vi.spyOn(console, "error").mockImplementation(() => {});
   vi.stubEnv("GOOGLE_API_KEY", "g");
   vi.stubEnv("GROQ_API_KEY", "q");
@@ -26,15 +31,44 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllEnvs());
 
 describe("access", () => {
-  it("locks a public site until a code is set, and never calls the AI", async () => {
-    vi.stubEnv("NODE_ENV", "production");
-    expect((await post({ topic: "x" })).status).toBe(503);
+  const from = (ip: string) => ({ "x-forwarded-for": ip });
+
+  it("lets visitors in without a code, up to the daily limit, even when a code is set", async () => {
+    vi.stubEnv("APP_ACCESS_CODE", "secret");
+    for (const triesLeft of [2, 1, 0]) {
+      const response = await post({ topic: "x" }, from("1.1.1.1"));
+      expect(response.status).toBe(200);
+      expect(await response.json()).toMatchObject({ triesLeft });
+    }
+    const calls = gemini.mock.calls.length;
+    const refused = await post({ topic: "x" }, from("1.1.1.1"));
+    expect(refused.status).toBe(429);
+    expect(await refused.json()).toMatchObject({ code: "limit" });
+    expect(gemini).toHaveBeenCalledTimes(calls);
+    expect((await post({ topic: "x" }, from("2.2.2.2"))).status).toBe(200);
+  });
+
+  it("does not limit someone with the right code", async () => {
     vi.stubEnv("APP_ACCESS_CODE", "کھولو secret");
-    expect((await post({ topic: "x" })).status).toBe(401);
-    expect((await post({ topic: "x" }, { "x-access-code": "wrong" })).status).toBe(401);
+    vi.stubEnv("SITE_RUNS_PER_DAY", "0");
+    const response = await post({ topic: "x" }, { "x-access-code": encodeURIComponent("کھولو secret") });
+    expect(response.status).toBe(200);
+    expect(await response.json()).not.toHaveProperty("triesLeft");
+    expect((await post({ topic: "x" })).status).toBe(429);
+  });
+
+  it("refuses a wrong code, also when no code is set, and never calls the AI", async () => {
+    expect((await post({ topic: "x" }, { "x-access-code": "guess" })).status).toBe(401);
+    vi.stubEnv("APP_ACCESS_CODE", "secret");
+    expect((await post({ topic: "x" }, { "x-access-code": "guess" })).status).toBe(401);
     expect(gemini).not.toHaveBeenCalled();
     expect(groq).not.toHaveBeenCalled();
-    expect((await post({ topic: "x" }, { "x-access-code": encodeURIComponent("کھولو secret") })).status).toBe(200);
+  });
+
+  it("does not use up a try for a request it refuses", async () => {
+    vi.stubEnv("VISITOR_RUNS_PER_DAY", "1");
+    expect((await post({ topic: "" })).status).toBe(400);
+    expect((await post({ topic: "x" })).status).toBe(200);
   });
 });
 

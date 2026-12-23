@@ -10,7 +10,7 @@ export type Verdict =
   | { ok: true; model: string; winner: WriterId | "tie"; reason: string }
   | { ok: false; reason: string };
 
-export type EvaluateResponse = { drafts: Record<WriterId, Draft>; verdict: Verdict };
+export type EvaluateResponse = { drafts: Record<WriterId, Draft>; verdict: Verdict; triesLeft?: number };
 
 /** The draft to export: the judge's winner, or the best SEO score when there is no clear winner. */
 export function pickWinner({ drafts, verdict }: EvaluateResponse): WriterId | null {
