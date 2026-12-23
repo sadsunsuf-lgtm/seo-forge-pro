@@ -95,6 +95,14 @@ export function writeWithGroq(topic: string, keywords: string): Promise<Draft> {
   });
 }
 
+/** The judge sees the drafts in a random order, so "the first draft" means nothing to the reader. Use the names on the page. */
+function nameDrafts(reason: string, order: WriterId[]): string {
+  const name = (position: number) => (order[position] === "gemini" ? "Draft A" : "Draft B");
+  return reason
+    .replace(/\b(the )?(first draft|draft[ _]?(1|one))\b/gi, name(0))
+    .replace(/\b(the )?(second draft|draft[ _]?(2|two))\b/gi, name(1));
+}
+
 /** Compares the drafts without telling the judge who wrote them, in a random order. */
 export async function judge(topic: string, drafts: Record<WriterId, Draft>, random = Math.random): Promise<Verdict> {
   const { gemini, groq } = drafts;
@@ -131,7 +139,7 @@ Reply with JSON only: {"winner": "1", "2" or "tie", "reason": "one sentence that
       const winners: Record<string, WriterId | "tie"> = { "1": order[0], "2": order[1], tie: "tie" };
       const winner = winners[String(result.winner)];
       if (!winner || typeof result.reason !== "string" || !result.reason.trim()) throw new Error("Unexpected verdict");
-      return { ok: true, model, winner, reason: result.reason.trim() };
+      return { ok: true, model, winner, reason: nameDrafts(result.reason.trim(), order) };
     } catch (error) {
       console.error(`Judge ${model} failed:`, error);
     }

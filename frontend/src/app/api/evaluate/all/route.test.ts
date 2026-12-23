@@ -139,6 +139,11 @@ describe("judge", () => {
     expect(await judge("x", drafts, () => random as number)).toMatchObject({ ok: true, winner });
   });
 
+  it("uses the names on the page when the judge mentions a position", async () => {
+    groq.mockResolvedValue(reply('{"winner":"1","reason":"The first draft is clearer than draft 2."}'));
+    expect(await judge("x", drafts, () => 0.9)).toMatchObject({ winner: "groq", reason: "Draft B is clearer than Draft A." });
+  });
+
   it("reads the full drafts, hides the writers and uses a different model", async () => {
     await judge("x", drafts);
     const request = groq.mock.calls[0][0];

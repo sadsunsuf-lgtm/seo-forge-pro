@@ -101,6 +101,6 @@
     "ok": true,
     "model": "qwen/qwen3.8-27b",
     "winner": "groq",
-    "reason": "The first draft provides a more comprehensive and actionable roadmap with specific local resources, a structured learning table, and detailed portfolio advice, making it significantly more useful for readers seeking practical guidance."
+    "reason": "Draft B provides a more comprehensive and actionable roadmap with specific local resources, a structured learning table, and detailed portfolio advice, making it significantly more useful for readers seeking practical guidance."
   }
 }
